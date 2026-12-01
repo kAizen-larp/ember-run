@@ -27,7 +27,16 @@
   const NEVER = -1e9;
 
   function createPlayer() {
-    return { tick: 0, lastGround: NEVER, lastPress: NEVER, vx: 0, vy: 0 };
+    return { tick: 0, lastGround: NEVER, lastPress: NEVER, vx: 0, vy: 0, uncuttable: false };
+  }
+
+  // Springs and enemy stomps launch the player. A spring launch ignores the early-release cut
+  // (holding jump shouldn't be needed to use a spring); a stomp keeps it so a held button
+  // bounces higher. Both clear coyote and buffer so no free jump follows.
+  function launch(p, velocity, { cuttable = true } = {}) {
+    p.vy = velocity;
+    p.lastGround = p.lastPress = NEVER;
+    p.uncuttable = !cuttable;
   }
 
   // input: { dir: -1|0|1, pressed, held, released }  (pressed/released = edge this tick)
@@ -38,6 +47,7 @@
 
     if (onFloor && p.vy >= 0) p.lastGround = p.tick; // refresh only while standing, not rising
     if (input.pressed) p.lastPress = p.tick;
+    if (p.vy >= 0) p.uncuttable = false;             // a launch ends at its apex
 
     // Horizontal: accelerate toward the target speed, weaker in the air.
     const target = input.dir * F.runSpeed;
@@ -50,18 +60,23 @@
       p.lastPress = p.lastGround = NEVER;
       jumped = true;
       if (!input.held) p.vy *= F.jumpCut; // buffered press already released: short hop
-    } else if (input.released && p.vy < 0) {
+    } else if (input.released && p.vy < 0 && !p.uncuttable) {
       p.vy *= F.jumpCut;                  // variable height
     }
 
     let g = p.vy > 0 ? F.fallGravity : F.riseGravity;
-    if (input.held && Math.abs(p.vy) < F.apexThreshold) g *= F.apexHang;
+    if ((input.held || p.uncuttable) && Math.abs(p.vy) < F.apexThreshold) g *= F.apexHang;
     p.vy = Math.min(p.vy + g * DT, F.maxFall);
 
     return { jumped };
   }
 
-  const api = { FEEL, TICK, DT, NEVER, createPlayer, stepPlayer };
+  // Launch speeds. Spring: v^2 / 2g = 1150^2 / (2 * 2694) = 245 px, about 7.7 tiles (a bit more
+  // with apex hang), so springs reach ledges 5-7 tiles up. Stomp: about 2 tiles, 3 if held.
+  const SPRING_VELOCITY = -1150;
+  const STOMP_VELOCITY = -600;
+
+  const api = { FEEL, TICK, DT, NEVER, SPRING_VELOCITY, STOMP_VELOCITY, createPlayer, stepPlayer, launch };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Feel = api;
 })(typeof window !== 'undefined' ? window : globalThis);
