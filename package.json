@@ -7,8 +7,8 @@
   "author": "kAizen-larp",
   "repository": { "type": "git", "url": "https://github.com/kAizen-larp/ember-run.git" },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.js\"",
     "start": "npx --yes serve -l 8000 ."
   },
-  "engines": { "node": ">=18" }
+  "engines": { "node": ">=22" }
 }
